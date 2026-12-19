@@ -24,7 +24,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("Builder creates handler with defaults")
     void builderCreatesWithDefaults() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .build();
@@ -35,7 +35,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("Builder accepts custom agent name and version")
     void builderAcceptsCustomNameAndVersion() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("custom-agent")
@@ -49,7 +49,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("SessionTrace handles unknown event types gracefully")
     void sessionTraceHandlesUnknown() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -66,7 +66,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("SessionTrace processes message events")
     void sessionTraceProcessesMessageEvents() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -84,7 +84,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("SessionTrace processes tool use and result events")
     void sessionTraceProcessesToolEvents() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -108,7 +108,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("SessionTrace processes tool use without id")
     void sessionTraceProcessesToolUseWithoutId() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -126,7 +126,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("SessionTrace processes thinking events")
     void sessionTraceProcessesThinkingEvents() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -144,7 +144,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("SessionTrace end with error status")
     void sessionTraceEndWithStatus() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -159,7 +159,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("SessionTrace close via AutoCloseable")
     void sessionTraceAutoCloseable() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -177,7 +177,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("checkInput returns passed when guardrails disabled")
     void checkInputNoGuardrails() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .guardrails(false)
@@ -194,7 +194,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("checkOutput returns passed when guardrails disabled")
     void checkOutputNoGuardrails() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .guardrails(false)
@@ -211,7 +211,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("SessionTrace handles tool result with no matching tool use")
     void sessionTraceHandlesOrphanToolResult() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -231,7 +231,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("extractText handles multiple content blocks")
     void extractTextMultipleBlocks() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -253,7 +253,7 @@ class AnthropicManagedAgentsHandlerTest {
     @Test
     @DisplayName("extractText handles empty content list")
     void extractTextEmptyContent() {
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")
@@ -319,7 +319,7 @@ class AnthropicManagedAgentsHandlerTest {
         // which could produce invalid JSON the backend rejects. Now the
         // escaper is RFC 8259 compliant; the handler falls through to the
         // safe default on any transport failure.
-        NodeLoom client = NodeLoom.builder().apiKey("test").build();
+        NodeLoom client = NodeLoom.builder().apiKey("test").endpoint("http://127.0.0.1:1").build();
         AnthropicManagedAgentsHandler handler = AnthropicManagedAgentsHandler.builder()
             .client(client)
             .agentName("test")

@@ -21,7 +21,7 @@ class NodeLoomTest {
     @Test
     void builder_withRequiredFields_createsClient() {
         try (NodeLoom client = NodeLoom.builder()
-                .apiKey("sdk_test_key")
+                .apiKey("sdk_test_key").endpoint("http://127.0.0.1:1")
                 .build()) {
             assertNotNull(client);
             assertFalse(client.isClosed());
@@ -97,7 +97,7 @@ class NodeLoomTest {
     @Test
     void client_afterClose_isClosed() {
         NodeLoom client = NodeLoom.builder()
-                .apiKey("sdk_lifecycle_test")
+                .apiKey("sdk_lifecycle_test").endpoint("http://127.0.0.1:1")
                 .build();
         assertFalse(client.isClosed());
 
@@ -108,7 +108,7 @@ class NodeLoomTest {
     @Test
     void client_closeIsIdempotent() {
         NodeLoom client = NodeLoom.builder()
-                .apiKey("sdk_idempotent_test")
+                .apiKey("sdk_idempotent_test").endpoint("http://127.0.0.1:1")
                 .build();
 
         client.close();
@@ -119,7 +119,7 @@ class NodeLoomTest {
     @Test
     void client_afterClose_traceThrowsIllegalState() {
         NodeLoom client = NodeLoom.builder()
-                .apiKey("sdk_closed_trace")
+                .apiKey("sdk_closed_trace").endpoint("http://127.0.0.1:1")
                 .build();
         client.close();
 
@@ -135,7 +135,7 @@ class NodeLoomTest {
     @Test
     void trace_returnsNewTraceWithAgentName() {
         try (NodeLoom client = NodeLoom.builder()
-                .apiKey("sdk_trace_test")
+                .apiKey("sdk_trace_test").endpoint("http://127.0.0.1:1")
                 .build()) {
 
             Trace trace = client.trace("test-agent");
@@ -150,7 +150,7 @@ class NodeLoomTest {
     @Test
     void trace_eachCallReturnsUniqueTraceId() {
         try (NodeLoom client = NodeLoom.builder()
-                .apiKey("sdk_unique_trace")
+                .apiKey("sdk_unique_trace").endpoint("http://127.0.0.1:1")
                 .build()) {
 
             Trace trace1 = client.trace("agent-1");
@@ -170,7 +170,7 @@ class NodeLoomTest {
     @Test
     void tryWithResources_closesClientAutomatically() {
         NodeLoom client;
-        try (NodeLoom c = NodeLoom.builder().apiKey("sdk_twr").build()) {
+        try (NodeLoom c = NodeLoom.builder().apiKey("sdk_twr").endpoint("http://127.0.0.1:1").build()) {
             client = c;
             assertFalse(client.isClosed());
         }
@@ -180,7 +180,7 @@ class NodeLoomTest {
     @Test
     void tryWithResources_fullPipelineDoesNotThrow() {
         assertDoesNotThrow(() -> {
-            try (NodeLoom client = NodeLoom.builder().apiKey("sdk_pipeline").build()) {
+            try (NodeLoom client = NodeLoom.builder().apiKey("sdk_pipeline").endpoint("http://127.0.0.1:1").build()) {
                 try (Trace trace = client.trace("agent").input(Map.of("q", "hello")).start()) {
                     try (Span span = trace.span("llm-call", SpanType.LLM)) {
                         span.setInput(Map.of("prompt", "hello"));
@@ -199,7 +199,7 @@ class NodeLoomTest {
     @Test
     void flush_onClosedClient_doesNotThrow() {
         NodeLoom client = NodeLoom.builder()
-                .apiKey("sdk_flush_closed")
+                .apiKey("sdk_flush_closed").endpoint("http://127.0.0.1:1")
                 .build();
         client.close();
         assertDoesNotThrow(client::flush);
@@ -207,7 +207,7 @@ class NodeLoomTest {
 
     @Test
     void flush_withQueuedEvents_doesNotThrow() {
-        try (NodeLoom client = NodeLoom.builder().apiKey("sdk_flush").build()) {
+        try (NodeLoom client = NodeLoom.builder().apiKey("sdk_flush").endpoint("http://127.0.0.1:1").build()) {
             Trace trace = client.trace("agent").start();
             trace.end(TraceStatus.SUCCESS);
             assertDoesNotThrow(client::flush);
