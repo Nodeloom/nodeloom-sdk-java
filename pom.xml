@@ -6,11 +6,11 @@
 
     <groupId>io.nodeloom</groupId>
     <artifactId>nodeloom-sdk</artifactId>
-    <version>0.10.1</version>
+    <version>0.11.0</version>
     <packaging>jar</packaging>
 
     <name>NodeLoom Java SDK</name>
-    <description>Java SDK for instrumenting AI agents and sending telemetry to NodeLoom</description>
+    <description>Report agent activity, check guardrails and stop AI agents with NodeLoom</description>
     <url>https://nodeloom.io</url>
 
     <licenses>

@@ -21,7 +21,7 @@ import java.util.logging.Logger;
  * <p>The client is thread-safe and should be shared across threads. Create a single
  * instance at application startup and close it during shutdown.</p>
  *
- * <h3>Usage example:</h3>
+ * <p><b>Usage example:</b></p>
  * <pre>{@code
  * try (NodeLoom client = NodeLoom.builder()
  *         .apiKey("sdk_...")
@@ -121,7 +121,7 @@ public final class NodeLoom implements AutoCloseable {
 
     /**
      * Direct accessor to the in-memory control registry. Useful for tests and
-     * custom workflows; production callers should rely on the implicit halt
+     * custom logic; production callers should rely on the implicit halt
      * detection inside {@link #trace(String)}.
      */
     public ControlRegistry control() {
@@ -139,20 +139,6 @@ public final class NodeLoom implements AutoCloseable {
                 .put("metric_value", value);
         if (unit != null) event.put("metric_unit", unit);
         if (tags != null) event.put("metric_tags", tags);
-        event.putTimestampNow("timestamp");
-        queue.offer(event);
-    }
-
-    /**
-     * Emit a feedback event tied to a trace.
-     */
-    public void feedback(String traceId, int rating, String comment) {
-        if (closed) return;
-        io.nodeloom.sdk.event.TelemetryEvent event = new io.nodeloom.sdk.event.TelemetryEvent()
-                .put("type", "feedback")
-                .put("trace_id", traceId)
-                .put("rating", rating);
-        if (comment != null) event.put("comment", comment);
         event.putTimestampNow("timestamp");
         queue.offer(event);
     }

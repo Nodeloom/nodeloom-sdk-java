@@ -1,6 +1,12 @@
 # NodeLoom Java SDK
 
-Java SDK for instrumenting AI agents and sending telemetry to [NodeLoom](https://nodeloom.io).
+[NodeLoom](https://nodeloom.io) is a firewall for AI keys. Your apps and agents get a pass instead of the real key, with spending, model and tool limits, and you can shut a pass off at once.
+
+You do not need this SDK to use a pass: any OpenAI or Claude client works (see [Use a pass](#use-a-pass)). The SDK adds three things:
+
+- **Agent activity**: see each agent run, its model calls, tool calls and token usage in NodeLoom
+- **Guardrail checks**: check text for prompt injection, personal data and your own rules
+- **Remote stop**: an agent you stop in NodeLoom can no longer start new runs
 
 ## Features
 
@@ -25,14 +31,14 @@ Java SDK for instrumenting AI agents and sending telemetry to [NodeLoom](https:/
 <dependency>
     <groupId>io.nodeloom</groupId>
     <artifactId>nodeloom-sdk</artifactId>
-    <version>0.1.0</version>
+    <version>0.11.0</version>
 </dependency>
 ```
 
 ### Gradle
 
 ```groovy
-implementation 'io.nodeloom:nodeloom-sdk:0.1.0'
+implementation 'io.nodeloom:nodeloom-sdk:0.11.0'
 ```
 
 ## Quick Start
@@ -51,12 +57,35 @@ try (NodeLoom client = NodeLoom.builder()
 
         try (Span span = trace.span("llm-call", SpanType.LLM)) {
             span.setInput(Map.of("prompt", "What is NodeLoom?"));
-            span.setOutput(Map.of("response", "NodeLoom is an AI agent operations platform."));
+            span.setOutput(Map.of("response", "NodeLoom is a firewall for AI keys."));
             span.setTokenUsage(15, 20, "gpt-5.6-terra");
         }
     }
 }
 ```
+
+## Use a pass
+
+Create a pass in NodeLoom, then change the key and the address in the client you already use. Nothing else changes, and the real key never reaches your app.
+
+```java
+OpenAIClient openai = OpenAIOkHttpClient.builder()
+        .baseUrl("https://api.nodeloom.io/gw/openai/v1")
+        .apiKey("nlp_your_pass")
+        .build();
+
+AnthropicClient claude = AnthropicOkHttpClient.builder()
+        .baseUrl("https://api.nodeloom.io/gw/anthropic")
+        .apiKey("nlp_your_pass")
+        .build();
+```
+
+| Provider | Address |
+|----------|---------|
+| OpenAI | `https://api.nodeloom.io/gw/openai/v1` |
+| Claude | `https://api.nodeloom.io/gw/anthropic` |
+
+If you host NodeLoom yourself, use your own address instead of `https://api.nodeloom.io`. A pass (`nlp_...`) is for model and tool calls. The SDK itself uses an API token (`sdk_...`).
 
 ## Traces and Spans
 
@@ -133,6 +162,44 @@ try (Trace trace = client.trace("my-agent").start()) {
 // trace automatically ends with ERROR status
 ```
 
+## Guardrail Checks
+
+```java
+// The team is taken from your API token, so the first argument can be null.
+String result = client.api().checkGuardrails(null,
+        "{\"text\":\"...\",\"detectPromptInjection\":true,\"redactPii\":true,\"agentName\":\"my-agent\"}");
+```
+
+The answer is JSON. Do not send the text to the model when `passed` is `false`.
+
+The check runs on the text you send. It does not look at anything you do not pass to it.
+
+## Remote Stop
+
+When someone stops an agent, or the whole team, in NodeLoom, the SDK learns about it with the next batch of activity or within 60 seconds, and throws `AgentHaltedException` when the agent starts a new trace:
+
+```java
+import io.nodeloom.sdk.control.AgentHaltedException;
+
+try (Trace trace = client.trace("my-agent").start()) {
+    // ...
+} catch (AgentHaltedException stopped) {
+    System.out.println("Stopped: " + stopped.getReason());
+}
+```
+
+A program that has just started does not know about an earlier stop until its first batch. Call `client.api().getAgentControl("my-agent")` first if that matters.
+
+This stops agents that use the SDK to start their runs. To cut off model access no matter what the agent does, stop its pass. New calls are refused at once, and answers that are still running are cut off within seconds. The API token needs the Operator role for this:
+
+```java
+client.api().stopPass(teamId, passId, "Key may have leaked");
+```
+
+## API Access
+
+`client.api()` reads data from NodeLoom: agent runs, passes, calls, costs, metrics and stored keys (names only, never the key). An API token can read, run guardrail checks, report activity, and stop agents and passes. It cannot change anything else, so an agent that is taken over cannot lift its own limits. Make changes in the NodeLoom app.
+
 ## Configuration
 
 ```java
@@ -147,6 +214,7 @@ NodeLoom client = NodeLoom.builder()
     .maxRetries(3)                     // default
     .baseRetryDelayMs(1_000)           // default
     .httpTimeoutMs(10_000)             // default
+    .controlPollIntervalMs(60_000)     // default
     .build();
 ```
 
@@ -161,6 +229,7 @@ NodeLoom client = NodeLoom.builder()
 | `flushIntervalMs` | `5,000` | Milliseconds between automatic flushes |
 | `maxRetries` | `3` | Retry attempts for failed requests |
 | `baseRetryDelayMs` | `1,000` | Base delay for exponential backoff |
+| `controlPollIntervalMs` | `60,000` | Milliseconds between checks for a remote stop, 0 to turn them off |
 | `httpTimeoutMs` | `10,000` | HTTP request timeout |
 
 ## Building
