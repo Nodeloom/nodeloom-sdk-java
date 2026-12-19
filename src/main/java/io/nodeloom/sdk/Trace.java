@@ -156,21 +156,6 @@ public final class Trace implements AutoCloseable {
     }
 
     /**
-     * Submit feedback for this trace.
-     */
-    public void feedback(int rating, String comment) {
-        TelemetryEvent event = new TelemetryEvent()
-                .put("type", "feedback")
-                .put("trace_id", traceId)
-                .put("rating", rating);
-        if (comment != null) {
-            event.put("comment", comment);
-        }
-        event.putTimestampNow("timestamp");
-        queue.offer(event);
-    }
-
-    /**
      * Creates a new top-level span within this trace.
      *
      * @param name     the span name

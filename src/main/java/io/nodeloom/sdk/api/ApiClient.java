@@ -3,6 +3,7 @@ package io.nodeloom.sdk.api;
 import io.nodeloom.sdk.control.AgentControlPayload;
 import io.nodeloom.sdk.control.ControlRegistry;
 import io.nodeloom.sdk.event.JsonReader;
+import io.nodeloom.sdk.event.TelemetryEvent;
 
 import java.io.IOException;
 import java.net.URI;
@@ -17,14 +18,14 @@ import java.util.Map;
 /**
  * REST API client for NodeLoom.
  *
- * <p>SDK tokens can authenticate against all NodeLoom API endpoints.
- * This client provides methods for common operations like listing workflows,
- * triggering executions, and querying results.</p>
+ * <p>SDK tokens can read, run guardrail checks and stop things.
+ * They cannot change anything else, so an agent that is taken over cannot lift
+ * its own limits. Use the NodeLoom app for changes.</p>
  *
  * <p>Usage:</p>
  * <pre>{@code
  * NodeLoom client = NodeLoom.builder().apiKey("sdk_...").build();
- * String workflows = client.api().request("GET", "/api/workflows?teamId=...");
+ * String passes = client.api().listPasses(teamId);
  * }</pre>
  */
 public class ApiClient {
@@ -50,8 +51,8 @@ public class ApiClient {
     /**
      * Make an authenticated API request.
      *
-     * @param method HTTP method (GET, POST, PUT, DELETE, PATCH)
-     * @param path   API path with optional query string (e.g., "/api/workflows?teamId=...")
+     * @param method HTTP method (usually GET)
+     * @param path   API path with optional query string (e.g., "/api/credentials?teamId=...")
      * @return Response body as a string (JSON)
      * @throws ApiException if the request fails with a non-2xx status code
      * @throws IOException  if a network error occurs
@@ -63,8 +64,8 @@ public class ApiClient {
     /**
      * Make an authenticated API request with a JSON body.
      *
-     * @param method HTTP method (GET, POST, PUT, DELETE, PATCH)
-     * @param path   API path with optional query string (e.g., "/api/workflows?teamId=...")
+     * @param method HTTP method (usually GET)
+     * @param path   API path with optional query string (e.g., "/api/credentials?teamId=...")
      * @param body   Optional JSON request body (pass null for no body)
      * @return Response body as a string (JSON)
      * @throws ApiException if the request fails with a non-2xx status code
@@ -95,10 +96,10 @@ public class ApiClient {
 
             int status = response.statusCode();
             String responseBody = response.body();
-            if (responseBody != null && responseBody.length() > 4096) {
-                responseBody = responseBody.substring(0, 4096) + "...[truncated]";
-            }
             if (status < 200 || status >= 300) {
+                if (responseBody != null && responseBody.length() > 4096) {
+                    responseBody = responseBody.substring(0, 4096) + "...[truncated]";
+                }
                 throw new ApiException(status, responseBody);
             }
 
@@ -111,32 +112,17 @@ public class ApiClient {
 
     // -- Convenience Methods --------------------------------------------------
 
-    /** List all workflows for a team. */
-    public String listWorkflows(String teamId) throws ApiException, IOException {
-        return request("GET", "/api/workflows?teamId=" + encode(teamId));
-    }
-
-    /** Get a workflow by ID. */
-    public String getWorkflow(String workflowId) throws ApiException, IOException {
-        return request("GET", "/api/workflows/" + encode(workflowId));
-    }
-
-    /** Execute a workflow. */
-    public String executeWorkflow(String workflowId, String inputJson) throws ApiException, IOException {
-        return request("POST", "/api/workflows/" + encode(workflowId) + "/execute", inputJson);
-    }
-
-    /** List executions for a team. */
+    /** List the agent runs of a team. The runs are in {@code content}. */
     public String listExecutions(String teamId, int page, int size) throws ApiException, IOException {
-        return request("GET", "/api/executions?teamId=" + encode(teamId) + "&page=" + page + "&size=" + size);
+        return request("GET", "/api/executions/team/" + encode(teamId) + "?page=" + page + "&size=" + size);
     }
 
-    /** Get an execution by ID. */
+    /** Get one agent run with its steps. */
     public String getExecution(String executionId) throws ApiException, IOException {
         return request("GET", "/api/executions/" + encode(executionId));
     }
 
-    /** List credentials for a team. */
+    /** List the stored keys of a team. The keys themselves are never returned. */
     public String listCredentials(String teamId) throws ApiException, IOException {
         return request("GET", "/api/credentials?teamId=" + encode(teamId));
     }
@@ -186,76 +172,16 @@ public class ApiClient {
         }
     }
 
-    // -- Feedback --
-
-    public String submitFeedback(String bodyJson) throws ApiException, IOException {
-        return request("POST", "/api/sdk/v1/feedback", bodyJson);
-    }
-
-    public String listFeedback(String queryParams) throws ApiException, IOException {
-        String path = "/api/sdk/v1/feedback";
-        if (queryParams != null && !queryParams.isEmpty()) path += "?" + queryParams;
-        return request("GET", path);
-    }
-
-    // -- Sentiment --
-
-    public String analyzeSentiment(String bodyJson) throws ApiException, IOException {
-        return request("POST", "/api/sdk/v1/sentiment", bodyJson);
-    }
-
     // -- Costs --
 
+    /**
+     * Get the cost summary. Query parameters: {@code agentId}, {@code from} and {@code to},
+     * as ISO 8601 times with a time zone, for example {@code 2026-01-01T00:00:00Z}.
+     */
     public String getCosts(String queryParams) throws ApiException, IOException {
         String path = "/api/sdk/v1/costs";
         if (queryParams != null && !queryParams.isEmpty()) path += "?" + queryParams;
         return request("GET", path);
-    }
-
-    // -- Webhooks --
-
-    public String registerWebhook(String bodyJson) throws ApiException, IOException {
-        return request("POST", "/api/sdk/v1/alerts/webhooks", bodyJson);
-    }
-
-    public String listWebhooks() throws ApiException, IOException {
-        return request("GET", "/api/sdk/v1/alerts/webhooks");
-    }
-
-    public String deleteWebhook(String webhookId) throws ApiException, IOException {
-        return request("DELETE", "/api/sdk/v1/alerts/webhooks/" + encode(webhookId));
-    }
-
-    // -- Prompts --
-
-    public String createPrompt(String bodyJson) throws ApiException, IOException {
-        return request("POST", "/api/sdk/v1/prompts", bodyJson);
-    }
-
-    public String getPrompt(String name, String queryParams) throws ApiException, IOException {
-        String path = "/api/sdk/v1/prompts/" + encode(name);
-        if (queryParams != null && !queryParams.isEmpty()) path += "?" + queryParams;
-        return request("GET", path);
-    }
-
-    public String listPrompts() throws ApiException, IOException {
-        return request("GET", "/api/sdk/v1/prompts");
-    }
-
-    // -- Red Team --
-
-    public String startRedTeamScan(String bodyJson) throws ApiException, IOException {
-        return request("POST", "/api/sdk/v1/redteam/scan", bodyJson);
-    }
-
-    public String getRedTeamScan(String scanId) throws ApiException, IOException {
-        return request("GET", "/api/sdk/v1/redteam/scan/" + encode(scanId));
-    }
-
-    // -- Evaluation --
-
-    public String triggerEvaluation(String bodyJson) throws ApiException, IOException {
-        return request("POST", "/api/sdk/v1/evaluate", bodyJson);
     }
 
     // -- Metrics --
@@ -266,17 +192,9 @@ public class ApiClient {
         return request("GET", path);
     }
 
-    // -- Agent Callback --
+    // -- Agent guardrails --
 
-    public String setCallbackUrl(String agentName, String bodyJson) throws ApiException, IOException {
-        return request("POST", "/api/sdk/v1/agents/" + encode(agentName) + "/callback", bodyJson);
-    }
-
-    public String removeCallbackUrl(String agentName) throws ApiException, IOException {
-        return request("DELETE", "/api/sdk/v1/agents/" + encode(agentName) + "/callback");
-    }
-
-    /** Get guardrail config for an SDK agent (read-only, configure via NodeLoom UI). */
+    /** Get guardrail config for an SDK agent (read-only, change it in the NodeLoom app). */
     public String getGuardrailConfig(String agentName) throws ApiException, IOException {
         return request("GET", "/api/sdk/v1/agents/" + encode(agentName) + "/guardrails");
     }
@@ -297,7 +215,37 @@ public class ApiClient {
         return payload;
     }
 
+    // -- Key firewall --
+
+    /** List the passes of a team with their limits and what they spent. */
+    public String listPasses(String teamId) throws ApiException, IOException {
+        return request("GET", "/api/gateway/team/" + encode(teamId) + "/passes");
+    }
+
+    /**
+     * Stop a pass at once. Answers that are still running are cut off. Only a team
+     * admin can start it again, in the NodeLoom app.
+     *
+     * @param reason shown to your team and in the audit log, or null
+     */
+    public String stopPass(String teamId, String passId, String reason) throws ApiException, IOException {
+        String body = reason == null ? null : new TelemetryEvent().put("reason", reason).toJson();
+        return request("POST", "/api/gateway/team/" + encode(teamId) + "/passes/" + encode(passId) + "/stop", body);
+    }
+
+    /**
+     * List calls made with passes, newest first, in {@code items}. Query parameters:
+     * {@code passId}, {@code outcome} (ALLOWED, BLOCKED, WAITING, FAILED or CUT_OFF),
+     * {@code page} and {@code size}.
+     */
+    public String listRequests(String teamId, String queryParams) throws ApiException, IOException {
+        String path = "/api/gateway/team/" + encode(teamId) + "/requests";
+        if (queryParams != null && !queryParams.isEmpty()) path += "?" + queryParams;
+        return request("GET", path);
+    }
+
     private static String encode(String value) {
-        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+        // URLEncoder writes a space as "+", which only works in a query, not in a path.
+        return URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
     }
 }
