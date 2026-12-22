@@ -16,11 +16,19 @@ import java.util.Map;
  * the NodeLoom backend returns. It does not attempt to be a fully spec-
  * compliant parser (no surrogate-pair edge cases, no leniency flags). For
  * unknown input shapes it throws {@link JsonParseException}.</p>
+ *
+ * <p>Objects and arrays may be nested at most {@value #MAX_DEPTH} levels deep.
+ * Deeper input is rejected with a {@link JsonParseException} instead of
+ * exhausting the thread stack.</p>
  */
 public final class JsonReader {
 
+    /** Deepest nesting of objects and arrays accepted. */
+    public static final int MAX_DEPTH = 64;
+
     private final String input;
     private int pos;
+    private int depth;
 
     private JsonReader(String input) {
         this.input = input;
@@ -77,11 +85,18 @@ public final class JsonReader {
         }
     }
 
+    private void enter() {
+        if (++depth > MAX_DEPTH) {
+            throw new JsonParseException("JSON nested deeper than " + MAX_DEPTH + " levels at offset " + pos);
+        }
+    }
+
     private Map<String, Object> readObject() {
         expect('{');
+        enter();
         Map<String, Object> map = new LinkedHashMap<>();
         skipWhitespace();
-        if (peek() == '}') { pos++; return map; }
+        if (peek() == '}') { pos++; depth--; return map; }
         while (true) {
             skipWhitespace();
             String key = readString();
@@ -97,6 +112,7 @@ public final class JsonReader {
             }
             if (next == '}') {
                 pos++;
+                depth--;
                 return map;
             }
             throw new JsonParseException("Expected ',' or '}' at offset " + pos);
@@ -105,9 +121,10 @@ public final class JsonReader {
 
     private List<Object> readArray() {
         expect('[');
+        enter();
         List<Object> list = new ArrayList<>();
         skipWhitespace();
-        if (peek() == ']') { pos++; return list; }
+        if (peek() == ']') { pos++; depth--; return list; }
         while (true) {
             list.add(readValue());
             skipWhitespace();
@@ -118,6 +135,7 @@ public final class JsonReader {
             }
             if (next == ']') {
                 pos++;
+                depth--;
                 return list;
             }
             throw new JsonParseException("Expected ',' or ']' at offset " + pos);

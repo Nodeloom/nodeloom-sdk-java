@@ -7,6 +7,7 @@ import io.nodeloom.sdk.event.BatchRequest;
 import io.nodeloom.sdk.event.BatchResponse;
 import io.nodeloom.sdk.event.JsonReader;
 
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -72,9 +73,19 @@ public class HttpTransport {
             logger.fine("Sending batch of " + batch.size() + " events to " + batchUrl);
         }
 
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<InputStream> response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream());
 
-        String body = response.body();
+        String body;
+        try {
+            body = BoundedBody.read(response.body(), BoundedBody.DEFAULT_LIMIT_BYTES);
+        } catch (ResponseTooLargeException tooLarge) {
+            // The status code still says whether the batch was accepted, so
+            // report it as-is rather than retrying (and duplicating) the batch.
+            // The control payload in an oversized body is ignored.
+            logger.warning("Telemetry response exceeded " + BoundedBody.DEFAULT_LIMIT_BYTES
+                    + " bytes and was not read. Check the NodeLoom endpoint.");
+            return new BatchResponse(response.statusCode(), "[response body too large]");
+        }
 
         // Forward the piggy-backed control payload BEFORE truncation so the
         // registry sees fresh halt state without an extra round-trip.

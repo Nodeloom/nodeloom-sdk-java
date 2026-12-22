@@ -3,16 +3,23 @@ package io.nodeloom.sdk.ask;
 import io.nodeloom.sdk.api.ApiException;
 import io.nodeloom.sdk.event.JsonReader;
 import io.nodeloom.sdk.event.TelemetryEvent;
+import io.nodeloom.sdk.transport.BoundedBody;
+import io.nodeloom.sdk.transport.Endpoints;
+import io.nodeloom.sdk.transport.ResponseTooLargeException;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.logging.Logger;
 
 /**
  * Asks before something is done, such as sending a payment, with a pass ({@code nlp_...}).
@@ -30,6 +37,8 @@ import java.util.UUID;
  * <p>Safe to share between threads.</p>
  */
 public final class PassClient {
+
+    private static final Logger logger = Logger.getLogger(PassClient.class.getName());
 
     private static final String DEFAULT_ENDPOINT = "https://api.nodeloom.io";
     /** The server holds a question open this long, so an answer arrives at once. */
@@ -64,6 +73,10 @@ public final class PassClient {
             throw new IllegalArgumentException("Set NODELOOM_PASS to a pass from NodeLoom, or hand it to PassClient.");
         }
         String address = endpoint == null || endpoint.isEmpty() ? DEFAULT_ENDPOINT : endpoint;
+        if (Endpoints.isInsecure(address)) {
+            logger.warning("NodeLoom endpoint " + Endpoints.describe(address)
+                    + " does not use HTTPS. The pass will be sent in plaintext.");
+        }
         while (address.endsWith("/")) {
             address = address.substring(0, address.length() - 1);
         }
@@ -108,7 +121,7 @@ public final class PassClient {
                 wait = Math.min(WAIT_SECONDS, Math.max(1, left.getSeconds()));
             }
             long asked = System.nanoTime();
-            answer = send("GET", url + "/" + answer.getId() + "?wait=" + wait, null, FOLLOW_ATTEMPTS);
+            answer = send("GET", url + "/" + pathSegment(answer.getId()) + "?wait=" + wait, null, FOLLOW_ATTEMPTS);
             if (answer.getStatus() == Answer.Status.WAITING && System.nanoTime() - asked < 1_000_000_000L) {
                 rest(1_000); // The server did not hold the question open
             }
@@ -123,16 +136,19 @@ public final class PassClient {
                 .build();
         for (int attempt = 1; ; attempt++) {
             try {
-                HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+                HttpResponse<InputStream> response = http.send(request, HttpResponse.BodyHandlers.ofInputStream());
                 int status = response.statusCode();
+                String text = BoundedBody.read(response.body(), BoundedBody.DEFAULT_LIMIT_BYTES);
                 if (status == 200) {
-                    return read(response.body());
+                    return read(text);
                 }
                 if (attempt == attempts || !(status == 429 || status >= 500)) {
-                    throw new ApiException(status, response.body());
+                    throw new ApiException(status, text);
                 }
             } catch (InterruptedException e) {
                 throw interrupted(e);
+            } catch (ResponseTooLargeException e) {
+                throw e; // Asking again would only fetch the same oversized body
             } catch (IOException e) {
                 if (attempt == attempts) {
                     throw e;
@@ -168,6 +184,16 @@ public final class PassClient {
             // Falls through: whatever this is, it is no answer
         }
         throw new ApiException(200, "This is not an answer from NodeLoom. Check NODELOOM_ENDPOINT.");
+    }
+
+    /** Encodes a server-supplied id as one path segment, so it cannot change the path or add a query. */
+    static String pathSegment(String value) {
+        String encoded = URLEncoder.encode(value, StandardCharsets.UTF_8).replace("+", "%20");
+        // URLEncoder leaves dots alone; "." and ".." would walk the path.
+        if (encoded.equals(".") || encoded.equals("..")) {
+            encoded = encoded.replace(".", "%2E");
+        }
+        return encoded;
     }
 
     private static String text(Object value) {

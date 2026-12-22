@@ -5,6 +5,7 @@ import io.nodeloom.sdk.batch.BatchProcessor;
 import io.nodeloom.sdk.control.ControlPoller;
 import io.nodeloom.sdk.control.ControlRegistry;
 import io.nodeloom.sdk.queue.TelemetryQueue;
+import io.nodeloom.sdk.transport.Endpoints;
 import io.nodeloom.sdk.transport.HttpTransport;
 
 import java.util.Objects;
@@ -371,8 +372,9 @@ public final class NodeLoom implements AutoCloseable {
                 throw new IllegalArgumentException("apiKey must not be blank");
             }
 
-            if (endpoint != null && !endpoint.startsWith("https://") && !endpoint.contains("localhost") && !endpoint.contains("127.0.0.1")) {
-                logger.warning("NodeLoom endpoint '" + endpoint + "' does not use HTTPS. API keys will be sent in plaintext.");
+            if (Endpoints.isInsecure(endpoint)) {
+                logger.warning("NodeLoom endpoint " + Endpoints.describe(endpoint)
+                        + " does not use HTTPS. API keys will be sent in plaintext.");
             }
 
             NodeLoomConfig config = new NodeLoomConfig(
