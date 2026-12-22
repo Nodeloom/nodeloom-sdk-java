@@ -109,7 +109,8 @@
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-gpg-plugin</artifactId>
-                        <version>3.1.0</version>
+                        <!-- The signing key has a passphrase. The plugin reads it from MAVEN_GPG_PASSPHRASE. -->
+                        <version>3.2.8</version>
                         <executions>
                             <execution>
                                 <id>sign-artifacts</id>
@@ -118,11 +119,9 @@
                                     <goal>sign</goal>
                                 </goals>
                                 <configuration>
-                                    <passphrase/>
                                     <gpgArguments>
                                         <arg>--pinentry-mode</arg>
                                         <arg>loopback</arg>
-                                        <arg>--batch</arg>
                                     </gpgArguments>
                                 </configuration>
                             </execution>
