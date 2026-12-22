@@ -32,14 +32,14 @@ You do not need this SDK to use a pass: any OpenAI or Claude client works (see [
 <dependency>
     <groupId>io.nodeloom</groupId>
     <artifactId>nodeloom-sdk</artifactId>
-    <version>0.12.0</version>
+    <version>0.12.1</version>
 </dependency>
 ```
 
 ### Gradle
 
 ```groovy
-implementation 'io.nodeloom:nodeloom-sdk:0.12.0'
+implementation 'io.nodeloom:nodeloom-sdk:0.12.1'
 ```
 
 ## Quick Start
@@ -214,6 +214,8 @@ try (Trace trace = client.trace("my-agent").start()) {
 ```
 
 A program that has just started does not know about an earlier stop until its first batch. Call `client.api().getAgentControl("my-agent")` first if that matters.
+
+The stop signal relies on your code checking it, and the SDK keeps the last answer it got. If NodeLoom can't be reached, the SDK treats the agent as not stopped and lets it run. Passes are different: NodeLoom checks them on the server for every call, so a stopped pass is refused even when the SDK is offline.
 
 This stops agents that use the SDK to start their runs. To cut off model access no matter what the agent does, stop its pass. New calls are refused at once, and answers that are still running are cut off within seconds. The API token needs the Operator role for this:
 

@@ -103,15 +103,52 @@ class ControlRegistryTest {
     }
 
     @Test
-    void agentSourcePayloadDoesNotClearTeamHalt() {
+    void staleAgentSourcePayloadDoesNotClearTeamHalt() {
         ControlRegistry registry = new ControlRegistry();
         registry.update(new AgentControlPayload("agent-1", true, "incident",
-                AgentControlPayload.SOURCE_TEAM, 1_000_000L, "OFF", 300L));
-        // Even a higher revision from an agent-source payload must not clear team state.
+                AgentControlPayload.SOURCE_TEAM, 2_000_000L, "OFF", 300L));
+        // A late response computed before the team stop carries a lower revision.
         registry.update(new AgentControlPayload("agent-1", false, null,
-                AgentControlPayload.SOURCE_AGENT, 2_000_000L, "OFF", 300L));
+                AgentControlPayload.SOURCE_AGENT, 1_000_005L, "OFF", 300L));
+        registry.update(new AgentControlPayload("agent-2", false, null,
+                AgentControlPayload.SOURCE_NONE, 1_000_009L, "OFF", 300L));
         AgentControlPayload snap = registry.snapshot("agent-1");
         assertTrue(snap.isHalted());
         assertEquals(AgentControlPayload.SOURCE_TEAM, snap.getHaltSource());
+        assertTrue(registry.isHalted("agent-2"));
+    }
+
+    @Test
+    void teamHaltThenResumeClearsTheTeamStop() {
+        ControlRegistry registry = new ControlRegistry();
+        registry.update(new AgentControlPayload("agent-1", true, "incident",
+                AgentControlPayload.SOURCE_TEAM, 1_000_000L, "OFF", 300L));
+        assertTrue(registry.isHalted("agent-1"));
+        assertTrue(registry.isHalted("other-agent"));
+
+        // On resume the backend sends halt_source "none" with a newer revision.
+        registry.update(new AgentControlPayload("agent-1", false, null,
+                AgentControlPayload.SOURCE_NONE, 2_000_000L, "OFF", 300L));
+
+        assertFalse(registry.isHalted("agent-1"));
+        assertFalse(registry.isHalted("other-agent"));
+        assertEquals(AgentControlPayload.SOURCE_NONE, registry.snapshot("agent-1").getHaltSource());
+        assertDoesNotThrow(() -> ControlRegistry.raiseIfHalted(registry, "agent-1"));
+    }
+
+    @Test
+    void teamResumeWhileAgentStillStoppedKeepsOnlyTheAgentStopped() {
+        ControlRegistry registry = new ControlRegistry();
+        registry.update(new AgentControlPayload("agent-1", true, "incident",
+                AgentControlPayload.SOURCE_TEAM, 1_000_000L, "OFF", 300L));
+        // Team stop lifted, but this agent was stopped on its own.
+        registry.update(new AgentControlPayload("agent-1", true, "policy",
+                AgentControlPayload.SOURCE_AGENT, 2_000_001L, "OFF", 300L));
+
+        AgentControlPayload snap = registry.snapshot("agent-1");
+        assertTrue(snap.isHalted());
+        assertEquals(AgentControlPayload.SOURCE_AGENT, snap.getHaltSource());
+        assertEquals("policy", snap.getHaltReason());
+        assertFalse(registry.isHalted("other-agent"));
     }
 }

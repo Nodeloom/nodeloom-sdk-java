@@ -68,4 +68,27 @@ class JsonReaderTest {
         assertEquals(-42L, JsonReader.parseObject("{\"n\":-42}").get("n"));
         assertEquals(1.0e-5, ((Number) JsonReader.parseObject("{\"n\":1e-5}").get("n")).doubleValue());
     }
+
+    @Test
+    void acceptsNestingUpToTheLimit() {
+        String doc = "[".repeat(JsonReader.MAX_DEPTH) + "]".repeat(JsonReader.MAX_DEPTH);
+        assertNotNull(JsonReader.parse(doc));
+        // Siblings do not add up: depth is tracked per path, not per document.
+        String wide = "{\"a\":" + "[".repeat(JsonReader.MAX_DEPTH - 1) + "]".repeat(JsonReader.MAX_DEPTH - 1)
+                + ",\"b\":" + "{\"c\":".repeat(JsonReader.MAX_DEPTH - 1) + "1" + "}".repeat(JsonReader.MAX_DEPTH - 1) + "}";
+        assertNotNull(JsonReader.parse(wide));
+    }
+
+    @Test
+    void rejectsNestingBeyondTheLimit() {
+        String doc = "[".repeat(JsonReader.MAX_DEPTH + 1) + "]".repeat(JsonReader.MAX_DEPTH + 1);
+        JsonReader.JsonParseException e = assertThrows(JsonReader.JsonParseException.class, () -> JsonReader.parse(doc));
+        assertTrue(e.getMessage().contains("nested deeper than 64"));
+    }
+
+    @Test
+    void deeplyNestedHostileInputThrowsParseExceptionNotStackOverflow() {
+        String doc = "{\"a\":".repeat(100_000) + "1" + "}".repeat(100_000);
+        assertThrows(JsonReader.JsonParseException.class, () -> JsonReader.parseObject(doc));
+    }
 }
