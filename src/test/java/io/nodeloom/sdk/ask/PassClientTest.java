@@ -3,6 +3,8 @@ package io.nodeloom.sdk.ask;
 import com.sun.net.httpserver.HttpServer;
 import io.nodeloom.sdk.api.ApiException;
 import io.nodeloom.sdk.event.JsonReader;
+import io.nodeloom.sdk.transport.BoundedBody;
+import io.nodeloom.sdk.transport.ResponseTooLargeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,6 +21,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -125,5 +130,55 @@ class PassClientTest {
     @Test
     void needsAPass() {
         assertTrue(assertThrows(IllegalArgumentException.class, () -> new PassClient(null, null)).getMessage().contains("NODELOOM_PASS"));
+    }
+
+    @Test
+    void encodesTheServerSuppliedIdAsOnePathSegment() throws Exception {
+        String hostile = "a/../b?wait=0#x y";
+        replies.add(new Object[]{200, "{\"id\":\"" + hostile + "\",\"status\":\"waiting\"}"});
+        said("approved");
+        client.ask("send_payment", Map.of());
+        assertEquals("GET /gw/ask/a%2F..%2Fb%3Fwait%3D0%23x%20y?wait=45 Bearer nlp_test", asked.get(1));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"., %2E", ".., %2E%2E", "ok-1_2, ok-1_2", "a+b, a%2Bb"})
+    void pathSegmentEscapesEverythingThatCouldChangeThePath(String id, String expected) {
+        assertEquals(expected, PassClient.pathSegment(id));
+    }
+
+    @Test
+    void refusesAnOversizedAnswerWithoutAskingAgain() {
+        String huge = "{\"status\":\"approved\",\"message\":\"" + "x".repeat(BoundedBody.DEFAULT_LIMIT_BYTES) + "\"}";
+        replies.add(new Object[]{200, huge});
+        assertThrows(ResponseTooLargeException.class, () -> client.ask("send_payment", Map.of()));
+        assertEquals(1, asked.size());
+        assertTrue(pauses.isEmpty());
+    }
+
+    @Test
+    void warnsWhenThePassWouldTravelWithoutHttps() {
+        List<String> warnings = new ArrayList<>();
+        Logger log = Logger.getLogger(PassClient.class.getName());
+        Handler handler = new Handler() {
+            @Override public void publish(LogRecord record) { warnings.add(record.getMessage()); }
+            @Override public void flush() { }
+            @Override public void close() { }
+        };
+        log.addHandler(handler);
+        try {
+            new PassClient("nlp_secret_value", "http://localhost.example.com:8080/path?x=1");
+            new PassClient("nlp_secret_value", "http://127.0.0.1:8080");
+            new PassClient("nlp_secret_value", "http://[::1]:8080");
+            new PassClient("nlp_secret_value", "http://app.localhost");
+            new PassClient("nlp_secret_value", "https://nodeloom.example.com");
+            new PassClient("nlp_secret_value", null);
+        } finally {
+            log.removeHandler(handler);
+        }
+        assertEquals(1, warnings.size(), warnings.toString());
+        assertTrue(warnings.get(0).contains("http://localhost.example.com:8080"));
+        assertFalse(warnings.get(0).contains("nlp_secret_value"));
+        assertFalse(warnings.get(0).contains("x=1"));
     }
 }

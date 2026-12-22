@@ -93,14 +93,22 @@ public final class ControlRegistry {
             long revision = payload.getRevision();
             boolean halted = payload.isHalted();
 
-            // Team-wide flag is only mutated by team-source payloads with fresh
-            // revisions. Agent-source payloads never touch team state — otherwise
-            // a late piggy-backed agent response could clobber a team halt
-            // issued after it.
-            if (AgentControlPayload.SOURCE_TEAM.equals(source) && revision >= teamRevision) {
-                teamHalted = halted;
-                teamHaltReason = payload.getHaltReason();
-                teamRevision = revision;
+            // Team state follows the freshest payload. The backend reports
+            // halt_source "team" whenever the team is stopped, so a payload with
+            // any other source at a revision at least as new as the stored team
+            // revision means the team stop was lifted. The team revision
+            // dominates the composite revision, so a late response computed
+            // before a team stop always carries a lower revision and is ignored.
+            if (revision >= teamRevision) {
+                if (AgentControlPayload.SOURCE_TEAM.equals(source)) {
+                    teamHalted = halted;
+                    teamHaltReason = payload.getHaltReason();
+                    teamRevision = revision;
+                } else if (teamHalted) {
+                    teamHalted = false;
+                    teamHaltReason = null;
+                    teamRevision = revision;
+                }
             }
 
             String agentName = payload.getAgentName();
