@@ -32,14 +32,14 @@ You do not need this SDK to use a pass: any OpenAI or Claude client works (see [
 <dependency>
     <groupId>io.nodeloom</groupId>
     <artifactId>nodeloom-sdk</artifactId>
-    <version>0.12.0</version>
+    <version>0.12.1</version>
 </dependency>
 ```
 
 ### Gradle
 
 ```groovy
-implementation 'io.nodeloom:nodeloom-sdk:0.12.0'
+implementation 'io.nodeloom:nodeloom-sdk:0.12.1'
 ```
 
 ## Quick Start
